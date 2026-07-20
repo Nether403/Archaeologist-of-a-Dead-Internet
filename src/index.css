@@ -634,9 +634,282 @@ pre {
   color: var(--accent);
 }
 
+/* Mystery depth: location gates + claim slots */
+.browser-url-form {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.browser-scheme {
+  color: var(--muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.browser-path {
+  flex: 1;
+  min-width: 4rem;
+  background: var(--bg0);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 0.25rem 0.45rem;
+  font-size: 0.8rem;
+}
+
+.admin-link {
+  background: transparent;
+  border: none;
+  text-align: left;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.admin-link.open {
+  color: var(--accent);
+}
+
+.admin-gate {
+  padding: 0.5rem 0;
+}
+
+.path-error {
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.stuck-loader {
+  margin-top: 1rem;
+  max-width: 14rem;
+}
+
+.stuck-loader-bar {
+  height: 0.35rem;
+  width: 47%;
+  background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+  animation: stuck-pulse 2.4s ease-in-out infinite;
+  margin-bottom: 0.35rem;
+}
+
+@keyframes stuck-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.admin-unlocked {
+  color: var(--accent);
+}
+
+.skew-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.skew-panel label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.skew-panel input[type='range'] {
+  flex: 1;
+  min-width: 8rem;
+}
+
+.skew-value {
+  color: var(--accent);
+  min-width: 2.5rem;
+}
+
+.skew-hint {
+  width: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.chat-message.locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.skewed-stamp {
+  color: var(--warn);
+}
+
+.reconcile-panel {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.reconcile-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.reconcile-pane {
+  border: 1px solid var(--line);
+  padding: 0.75rem;
+  background: rgba(8, 14, 12, 0.5);
+}
+
+.reconcile-pane h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+}
+
+.reconcile-snippet {
+  font-size: 0.75rem;
+  color: var(--muted);
+  max-height: 4.5rem;
+  overflow: hidden;
+}
+
+.reconcile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.profile-grid.dimmed {
+  opacity: 0.45;
+}
+
+.slot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.claim-slot {
+  border: 1px dashed var(--line);
+  padding: 0.75rem;
+  background: rgba(8, 14, 12, 0.45);
+}
+
+.claim-slot.filled {
+  border-style: solid;
+  border-color: rgba(124, 255, 196, 0.35);
+}
+
+.slot-prompt {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  margin-bottom: 0.25rem;
+}
+
+.slot-tags {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-bottom: 0.5rem;
+}
+
+.slot-fill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.slot-revealed {
+  margin: 0.4rem 0 0;
+  font-size: 0.75rem;
+}
+
+.clue-tags {
+  display: block;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-style: normal;
+}
+
+.case-clues.palette li.used {
+  opacity: 0.4;
+}
+
+.contra-flash {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  margin: 0 1rem 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(124, 255, 196, 0.4);
+  background: linear-gradient(180deg, rgba(36, 92, 69, 0.35), rgba(14, 23, 20, 0.9));
+  animation: flash-in 320ms ease-out;
+}
+
+.contra-motive {
+  color: var(--accent);
+  display: block;
+  margin-bottom: 0.35rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+}
+
+@keyframes flash-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.notebook-motives {
+  padding: 0.75rem 1rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.notebook-motives h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.notebook-motives ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.notebook-motives li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.notebook-motives p {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 @media (max-width: 760px) {
   .broken-layout,
-  .caseboard-grid {
+  .caseboard-grid,
+  .reconcile-grid {
     grid-template-columns: 1fr;
   }
 

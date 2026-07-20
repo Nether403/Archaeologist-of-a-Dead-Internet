@@ -128,9 +128,30 @@ export const DialogueNodeSchema = z.object({
 
 export type DialogueNode = z.infer<typeof DialogueNodeSchema>
 
+export const ReconstructionSlotKindSchema = z.enum([
+  'who',
+  'why',
+  'collapse',
+  'lie',
+])
+
+export type ReconstructionSlotKind = z.infer<typeof ReconstructionSlotKindSchema>
+
+export const ReconstructionSlotSchema = z.object({
+  id: z.string(),
+  kind: ReconstructionSlotKindSchema,
+  prompt: z.string(),
+  acceptedTags: z.array(z.string()),
+  correctClaimIds: z.array(z.string()),
+  contradictionId: z.string().optional(),
+})
+
+export type ReconstructionSlot = z.infer<typeof ReconstructionSlotSchema>
+
 export const GeneratedWorldSchema = z.object({
   truth: TruthGraphSchema,
   clues: z.array(ClueSchema),
+  slots: z.array(ReconstructionSlotSchema),
   locations: z.array(
     z.object({
       id: LocationIdSchema,

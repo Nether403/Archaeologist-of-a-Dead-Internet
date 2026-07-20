@@ -1,5 +1,13 @@
 import { useGameStore } from '../state/store'
 
+const MOTIVE_LABEL: Record<string, string> = {
+  lie: 'AI denial script',
+  corruption: 'corrupted merge',
+  outdated_cache: 'cache from T−1',
+  identity_split: 'identity fork residue',
+  censorship: 'scrubbed index',
+}
+
 export function Notebook() {
   const world = useGameStore((s) => s.world)
   const open = useGameStore((s) => s.notebookOpen)
@@ -8,9 +16,13 @@ export function Notebook() {
   const togglePin = useGameStore((s) => s.togglePin)
   const setNotebookOpen = useGameStore((s) => s.setNotebookOpen)
   const setCaseboardOpen = useGameStore((s) => s.setCaseboardOpen)
+  const revealedContradictionIds = useGameStore((s) => s.revealedContradictionIds)
 
   if (!open || !world) return null
   const clues = world.clues.filter((c) => discovered.includes(c.id))
+  const revealed = world.truth.contradictions.filter((c) =>
+    revealedContradictionIds.includes(c.id),
+  )
 
   return (
     <div className="modal-backdrop" onClick={() => setNotebookOpen(false)}>
@@ -46,6 +58,19 @@ export function Notebook() {
               </li>
             ))}
           </ul>
+        )}
+        {revealed.length > 0 && (
+          <section className="notebook-motives">
+            <h3>Unlocked motives</h3>
+            <ul>
+              {revealed.map((c) => (
+                <li key={c.id}>
+                  <strong>{MOTIVE_LABEL[c.motive] ?? c.motive}</strong>
+                  <p>{c.explanation}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </div>
     </div>

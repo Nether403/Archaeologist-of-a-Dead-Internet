@@ -74,6 +74,7 @@ export function projectAllEvidence(
         payload: {
           url: `https://${siteA!.domain}/archive/${rng.int(100, 999)}`,
           status: rng.pick(['404', 'PARTIAL', 'CORRUPT']),
+          requiresAdmin: true,
         },
       }),
     )
@@ -94,6 +95,7 @@ export function projectAllEvidence(
         payload: {
           url: `https://${siteB!.domain}/admin/ghost`,
           status: '403-bypass',
+          requiresAdmin: true,
         },
       }),
     )
@@ -115,6 +117,7 @@ export function projectAllEvidence(
         payload: {
           channel: cast.chatroom.name,
           skewMinutes: rng.int(3, 47),
+          baseMinute: rng.int(0, 50),
         },
       }),
     )
@@ -137,7 +140,11 @@ export function projectAllEvidence(
         supports: [claim.id],
         isSpine: spine.has(claim.id),
         tags: ['chat', 'ghost'],
-        payload: { channel: cast.chatroom.name },
+        payload: {
+          channel: cast.chatroom.name,
+          skewMinutes: rng.int(3, 47),
+          baseMinute: rng.int(0, 50),
+        },
       }),
     )
   }
@@ -163,6 +170,8 @@ export function projectAllEvidence(
           handle: deleted.handle,
           displayName: deleted.displayName,
           status: isFalse ? 'ACTIVE_CACHE' : 'DELETED',
+          reconcilePair: true,
+          liveTruth: 'DELETED',
         },
       }),
     )
@@ -278,6 +287,12 @@ export function projectAllEvidence(
             : undefined,
         isSpine: spine.has(claim.id),
         tags: [node.type],
+        payload:
+          locationId === 'site_a' || locationId === 'site_b'
+            ? { requiresAdmin: true }
+            : locationId === 'chatroom'
+              ? { skewMinutes: rng.int(3, 47), baseMinute: rng.int(0, 50) }
+              : {},
       }),
     )
   }

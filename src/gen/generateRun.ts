@@ -2,6 +2,7 @@ import { createRng } from './rng'
 import { generateTruthGraph } from './truthGraph'
 import { projectAllEvidence } from './projectors'
 import { validateConsistency } from './validator'
+import { buildReconstructionSlots, tagCluesForSlots } from './slots'
 import { buildAiDialogue } from '../dialogue/aiDialogue'
 import type { GeneratedWorld, LocationId } from './schemas'
 import { GeneratedWorldSchema } from './schemas'
@@ -68,7 +69,9 @@ export function generateWorld(seed: string): GeneratedWorld {
     )
   }
 
-  const dialogue = buildAiDialogue(truthWithContra, cast, clues)
+  const slots = buildReconstructionSlots(truthWithContra, cast)
+  const taggedClues = tagCluesForSlots(clues, slots)
+  const dialogue = buildAiDialogue(truthWithContra, cast, taggedClues)
 
   const locations = LOCATION_META.map((loc) => {
     if (loc.id === 'site_a') {
@@ -113,7 +116,8 @@ export function generateWorld(seed: string): GeneratedWorld {
 
   const world: GeneratedWorld = {
     truth: truthWithContra,
-    clues,
+    clues: taggedClues,
+    slots,
     locations,
     dialogue,
     cast,

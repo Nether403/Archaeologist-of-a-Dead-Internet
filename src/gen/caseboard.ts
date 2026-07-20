@@ -2,104 +2,93 @@ import type {
   CaseLink,
   Clue,
   EndingKind,
+  ReconstructionSlot,
   TruthGraph,
 } from './schemas'
+import { slotFillIsCorrect } from './slots'
 
 export type TheoryScore = {
   coverage: number
   spineCoverage: number
   conflictAccuracy: number
   samePersonHits: number
+  slotsFilled: number
+  slotsCorrect: number
+  lieSlotCorrect: boolean
   seducedByLie: boolean
   ending: EndingKind
   summary: string
+  revealedContradictionId?: string
 }
 
+export type SlotFills = Record<string, string>
+
+/** Score a reconstruction from filled claim slots. */
 export function scoreTheory(
   truth: TruthGraph,
   clues: Clue[],
-  discoveredClueIds: string[],
-  links: CaseLink[],
+  slots: ReconstructionSlot[],
+  fills: SlotFills,
+  _discoveredClueIds?: string[],
+  _links?: CaseLink[],
 ): TheoryScore {
-  const discovered = new Set(discoveredClueIds)
-  const discoveredClues = clues.filter((c) => discovered.has(c.id))
-  const supportedClaims = new Set(discoveredClues.flatMap((c) => c.supports))
-  const spine = truth.spineClaimIds
-  const spineHit = spine.filter((id) => supportedClaims.has(id)).length
-  const spineCoverage = spine.length === 0 ? 0 : spineHit / spine.length
+  const clueById = new Map(clues.map((c) => [c.id, c]))
+  let slotsFilled = 0
+  let slotsCorrect = 0
+  let lieSlotCorrect = false
+  let seducedByLie = false
+  let revealedContradictionId: string | undefined
 
-  const trueClaims = new Set(
-    truth.nodes.flatMap((n) =>
-      n.claims.filter((c) => c.polarity === 'true').map((c) => c.id),
-    ),
-  )
-  const falseClaims = new Set(
-    truth.nodes.flatMap((n) =>
-      n.claims.filter((c) => c.polarity === 'false_but_explained').map((c) => c.id),
-    ),
-  )
+  for (const slot of slots) {
+    const clueId = fills[slot.id]
+    if (!clueId) continue
+    slotsFilled += 1
+    const clue = clueById.get(clueId)
+    if (!clue) continue
 
-  let goodConflicts = 0
-  let badConflicts = 0
-  let samePersonHits = 0
-
-  for (const link of links) {
-    const a = clues.find((c) => c.id === link.fromClueId)
-    const b = clues.find((c) => c.id === link.toClueId)
-    if (!a || !b) continue
-
-    if (link.kind === 'supports') {
-      const share = a.supports.some((id) => b.supports.includes(id))
-      const related = a.supports.some((id) => trueClaims.has(id)) &&
-        b.supports.some((id) => trueClaims.has(id))
-      if (share || related) goodConflicts += 1
-    }
-
-    if (link.kind === 'conflicts') {
-      const aFalse = a.supports.some((id) => falseClaims.has(id)) || Boolean(a.contradictsVia)
-      const bFalse = b.supports.some((id) => falseClaims.has(id)) || Boolean(b.contradictsVia)
-      const aTrue = a.supports.some((id) => trueClaims.has(id))
-      const bTrue = b.supports.some((id) => trueClaims.has(id))
-      if ((aFalse && bTrue) || (bFalse && aTrue)) goodConflicts += 1
-      else badConflicts += 1
-    }
-
-    if (link.kind === 'same_person') {
-      const handlesA = [
-        String(a.payload.handle ?? ''),
-        ...a.tags,
-      ]
-      const handlesB = [
-        String(b.payload.handle ?? ''),
-        ...b.tags,
-      ]
-      if (handlesA.some((h) => h && handlesB.includes(h))) samePersonHits += 1
+    const correct = slotFillIsCorrect(clue, slot)
+    if (correct) {
+      slotsCorrect += 1
+      if (slot.kind === 'lie') {
+        lieSlotCorrect = true
+        revealedContradictionId = slot.contradictionId
+      }
+    } else if (slot.kind === 'lie') {
+      // Treated a deceptive memory as unrelated / wrong fill, or filled with a true clue
+      const isDeceptive =
+        Boolean(clue.contradictsVia) || clue.payload.deceptive === true
+      if (!isDeceptive || !slotFillIsCorrect(clue, slot)) {
+        // Filling lie slot with a truthful spine clue = seduced (missed the lie)
+        // Filling with wrong deceptive clue also counts as seduced
+        seducedByLie = true
+      }
     }
   }
 
-  const conflictAccuracy =
-    links.length === 0 ? 0 : goodConflicts / Math.max(links.length, 1)
+  // Seduced: lie slot filled incorrectly with a non-lie clue, or with wrong evidence
+  const lieSlot = slots.find((s) => s.kind === 'lie')
+  if (lieSlot) {
+    const fillId = fills[lieSlot.id]
+    if (fillId) {
+      const clue = clueById.get(fillId)
+      if (clue && !slotFillIsCorrect(clue, lieSlot)) {
+        seducedByLie = true
+        lieSlotCorrect = false
+      }
+    }
+  }
 
-  const coverage = supportedClaims.size / Math.max(trueClaims.size, 1)
-
-  // Seduced by lie: player linked deceptive clues as supportive of each other / ignored conflicts
-  const deceptiveClues = discoveredClues.filter((c) => c.payload.deceptive === true || c.contradictsVia)
-  const seducedByLie =
-    deceptiveClues.length > 0 &&
-    spineCoverage < 0.6 &&
-    links.some((l) => {
-      const a = deceptiveClues.find((c) => c.id === l.fromClueId)
-      const b = deceptiveClues.find((c) => c.id === l.toClueId)
-      return Boolean(a && b && l.kind === 'supports')
-    })
+  const slotRatio = slots.length === 0 ? 0 : slotsCorrect / slots.length
 
   let ending: EndingKind = 'incomplete'
-  if (seducedByLie && spineCoverage < 0.5) {
+  if (seducedByLie && slotsCorrect < 2) {
     ending = 'seduced_by_lie'
-  } else if (spineCoverage >= 0.85 && conflictAccuracy >= 0.4) {
+  } else if (slotsCorrect >= 3 && lieSlotCorrect) {
     ending = 'correct'
-  } else if (spineCoverage >= 0.5) {
+  } else if (slotsCorrect >= 2) {
     ending = 'partial'
+  } else if (seducedByLie) {
+    ending = 'seduced_by_lie'
   } else {
     ending = 'incomplete'
   }
@@ -114,12 +103,16 @@ export function scoreTheory(
           : 'Too few linked claims to close the case. Keep exploring.'
 
   return {
-    coverage,
-    spineCoverage,
-    conflictAccuracy,
-    samePersonHits,
+    coverage: slotRatio,
+    spineCoverage: slotRatio,
+    conflictAccuracy: slotRatio,
+    samePersonHits: 0,
+    slotsFilled,
+    slotsCorrect,
+    lieSlotCorrect,
     seducedByLie,
     ending,
     summary,
+    revealedContradictionId,
   }
 }

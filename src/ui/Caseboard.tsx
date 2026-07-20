@@ -1,22 +1,32 @@
 import { useMemo, useState } from 'react'
 import { useGameStore } from '../state/store'
-import type { CaseLinkKind } from '../gen/schemas'
 import { scoreTheory } from '../gen/caseboard'
+import { clueFitsSlot } from '../gen/slots'
+import type { ReconstructionSlot } from '../gen/schemas'
+
+const MOTIVE_LABEL: Record<string, string> = {
+  lie: 'AI denial script',
+  corruption: 'corrupted merge',
+  outdated_cache: 'cache from T−1',
+  identity_split: 'identity fork residue',
+  censorship: 'scrubbed index',
+}
 
 export function Caseboard() {
   const world = useGameStore((s) => s.world)
   const open = useGameStore((s) => s.caseboardOpen)
   const discovered = useGameStore((s) => s.discoveredClueIds)
   const pinned = useGameStore((s) => s.pinnedClueIds)
-  const links = useGameStore((s) => s.caseLinks)
-  const addLink = useGameStore((s) => s.addLink)
-  const removeLink = useGameStore((s) => s.removeLink)
+  const slotFills = useGameStore((s) => s.slotFills)
+  const setSlotFill = useGameStore((s) => s.setSlotFill)
   const setCaseboardOpen = useGameStore((s) => s.setCaseboardOpen)
   const submitTheory = useGameStore((s) => s.submitTheory)
+  const contradictionFlash = useGameStore((s) => s.contradictionFlash)
+  const clearContradictionFlash = useGameStore((s) => s.clearContradictionFlash)
+  const revealedContradictionIds = useGameStore((s) => s.revealedContradictionIds)
 
-  const [fromId, setFromId] = useState('')
-  const [toId, setToId] = useState('')
-  const [kind, setKind] = useState<CaseLinkKind>('supports')
+  const [selectedClueId, setSelectedClueId] = useState('')
+  const [rejectMsg, setRejectMsg] = useState('')
 
   const clues = useMemo(() => {
     if (!world) return []
@@ -26,113 +36,145 @@ export function Caseboard() {
 
   const preview = useMemo(() => {
     if (!world) return null
-    return scoreTheory(world.truth, world.clues, discovered, links)
-  }, [world, discovered, links])
+    return scoreTheory(world.truth, world.clues, world.slots, slotFills)
+  }, [world, slotFills])
+
+  const flashContra = world?.truth.contradictions.find(
+    (c) => c.id === contradictionFlash,
+  )
 
   if (!open || !world) return null
+
+  const assignToSlot = (slot: ReconstructionSlot) => {
+    if (!selectedClueId) {
+      setRejectMsg('Select a clue from the palette first.')
+      return
+    }
+    const clue = world.clues.find((c) => c.id === selectedClueId)
+    if (!clue) return
+    if (!clueFitsSlot(clue, slot)) {
+      setRejectMsg(`That clue doesn’t fit “${slot.prompt}” — wrong tag.`)
+      return
+    }
+    setRejectMsg('')
+    setSlotFill(slot.id, selectedClueId)
+    setSelectedClueId('')
+  }
+
+  const usedClueIds = new Set(Object.values(slotFills))
 
   return (
     <div className="modal-backdrop" onClick={() => setCaseboardOpen(false)}>
       <div className="modal panel wide caseboard" onClick={(e) => e.stopPropagation()}>
         <header className="panel-header">
-          <strong>Caseboard</strong>
+          <strong>Caseboard — Reconstruction</strong>
           <button type="button" className="btn tiny" onClick={() => setCaseboardOpen(false)}>
             Close
           </button>
         </header>
 
-        <div className="caseboard-grid">
+        {flashContra && (
+          <div className="contra-flash" role="status">
+            <div>
+              <strong className="contra-motive">
+                {MOTIVE_LABEL[flashContra.motive] ?? flashContra.motive}
+              </strong>
+              <p>{flashContra.explanation}</p>
+            </div>
+            <button type="button" className="btn tiny" onClick={clearContradictionFlash}>
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        <div className="caseboard-grid slots-layout">
           <section>
-            <h3>Pinned / discovered clues</h3>
-            <ul className="case-clues">
-              {clues.map((c) => (
-                <li key={c.id}>
-                  <button type="button" className="btn tiny ghost" onClick={() => setFromId(c.id)}>
-                    From
-                  </button>
-                  <button type="button" className="btn tiny ghost" onClick={() => setToId(c.id)}>
-                    To
-                  </button>
-                  <span>{c.title}</span>
-                </li>
-              ))}
+            <h3>Claim slots</h3>
+            <ul className="slot-list">
+              {world.slots.map((slot) => {
+                const fillId = slotFills[slot.id]
+                const filled = fillId
+                  ? world.clues.find((c) => c.id === fillId)
+                  : undefined
+                const revealed =
+                  slot.contradictionId &&
+                  revealedContradictionIds.includes(slot.contradictionId)
+                return (
+                  <li key={slot.id} className={`claim-slot ${filled ? 'filled' : ''}`}>
+                    <div className="slot-prompt">{slot.prompt}</div>
+                    <div className="slot-tags">
+                      accepts: {slot.acceptedTags.join(', ')}
+                    </div>
+                    {filled ? (
+                      <div className="slot-fill">
+                        <span>{filled.title}</span>
+                        <button
+                          type="button"
+                          className="btn tiny"
+                          onClick={() => setSlotFill(slot.id, null)}
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn tiny primary"
+                        onClick={() => assignToSlot(slot)}
+                      >
+                        Place selected clue
+                      </button>
+                    )}
+                    {revealed && slot.kind === 'lie' && (
+                      <p className="slot-revealed muted">Motive index unlocked</p>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           </section>
 
           <section>
-            <h3>Draw link</h3>
-            <div className="link-form">
-              <label>
-                From
-                <select value={fromId} onChange={(e) => setFromId(e.target.value)}>
-                  <option value="">—</option>
-                  {clues.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                To
-                <select value={toId} onChange={(e) => setToId(e.target.value)}>
-                  <option value="">—</option>
-                  {clues.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Kind
-                <select
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value as CaseLinkKind)}
-                >
-                  <option value="supports">supports</option>
-                  <option value="conflicts">conflicts</option>
-                  <option value="same_person">same person</option>
-                </select>
-              </label>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={!fromId || !toId}
-                onClick={() => addLink(fromId, toId, kind)}
-              >
-                Link
-              </button>
-            </div>
-
-            <ul className="link-list">
-              {links.map((link) => {
-                const a = world.clues.find((c) => c.id === link.fromClueId)
-                const b = world.clues.find((c) => c.id === link.toClueId)
+            <h3>Clue palette</h3>
+            {rejectMsg && <p className="path-error">{rejectMsg}</p>}
+            <ul className="case-clues palette">
+              {clues.map((c) => {
+                const used = usedClueIds.has(c.id)
                 return (
-                  <li key={link.id} className="link-draw">
-                    <span>
-                      {a?.title ?? '?'} <em>{link.kind}</em> {b?.title ?? '?'}
-                    </span>
+                  <li key={c.id} className={used ? 'used' : ''}>
                     <button
                       type="button"
-                      className="btn tiny"
-                      onClick={() => removeLink(link.id)}
+                      className={`btn tiny ghost ${selectedClueId === c.id ? 'primary' : ''}`}
+                      disabled={used}
+                      onClick={() => {
+                        setSelectedClueId(c.id)
+                        setRejectMsg('')
+                      }}
                     >
-                      Remove
+                      Select
                     </button>
+                    <div>
+                      <span>{c.title}</span>
+                      <em className="clue-tags">{c.tags.filter((t) =>
+                        ['who', 'why', 'collapse', 'lie'].includes(t),
+                      ).join(' · ')}</em>
+                    </div>
                   </li>
                 )
               })}
+              {clues.length === 0 && (
+                <li className="muted">Archive clues first, then pin them here.</li>
+              )}
             </ul>
           </section>
         </div>
 
         <footer className="caseboard-footer">
           <div className="score-preview">
-            <span>Spine {Math.round((preview?.spineCoverage ?? 0) * 100)}%</span>
-            <span>Links scored {Math.round((preview?.conflictAccuracy ?? 0) * 100)}%</span>
-            <span>{links.length} links</span>
+            <span>
+              Slots {preview?.slotsFilled ?? 0}/{world.slots.length}
+            </span>
+            <span>Matched {preview?.slotsCorrect ?? 0}</span>
           </div>
           <button type="button" className="btn primary" onClick={submitTheory}>
             Submit reconstruction
